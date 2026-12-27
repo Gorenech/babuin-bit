@@ -5,7 +5,7 @@ const pads = Array.from({length: 12}, (_, i) => ({
   category: ["Drums","Drums","Drums","Percussion","Percussion","Percussion","Bass","Synth","Vocal","Vocal","Percussion","FX"][i],
   buffer: null,
   level: 1, pitch: 0, pan: 0, reverse: false, attack: 5, decay: 250,
-  filter: 15000, resonance: 0, delay: 0, reverb: 0
+  filter: 15000, filterType: "lowpass", resonance: 0, delay: 0, reverb: 0
 }));
 let selectedPad = 0;
 let audioCtx = null;
@@ -20,12 +20,26 @@ let modShape = "sine";
 let modRate = 8;
 let modDepth = 35;
 let modTarget = "filter";
+let oscillatorEnabled = false;
+const oscillatorLayers = [
+  {waveform:"sawtooth", semitones:0, level:.25},
+  {waveform:"square", semitones:12, level:.12},
+  {waveform:"sine", semitones:-12, level:.18}
+];
 let pendingInstallPrompt = null;
 let saveTimer = null;
 let databasePromise = null;
+let midiAccess = null;
 const trackMixer = pads.map(() => ({ gain: 1, mute: false, solo: false }));
 const patterns = {A:Array.from({length:12},()=>Array(64).fill(false)),B:Array.from({length:12},()=>Array(64).fill(false)),C:Array.from({length:12},()=>Array(64).fill(false)),D:Array.from({length:12},()=>Array(64).fill(false))};
 let currentPattern = "A";
+
+function seedStarterPatterns() {
+  [[0,0],[0,8],[1,4],[1,12],[3,2],[3,6],[3,10],[3,14]].forEach(([row,step])=>patterns.A[row][step]=true);
+  [[0,0],[0,6],[0,10],[1,4],[1,12],[2,12],[3,2],[3,4],[3,6],[3,10],[3,14]].forEach(([row,step])=>patterns.B[row][step]=true);
+  [[0,0],[0,4],[0,8],[0,12],[1,6],[1,14],[4,2],[4,10],[3,3],[3,7],[3,11],[3,15]].forEach(([row,step])=>patterns.C[row][step]=true);
+  [[0,0],[0,7],[0,10],[2,4],[2,12],[3,2],[3,6],[3,10],[3,14],[10,15]].forEach(([row,step])=>patterns.D[row][step]=true);
+}
 
 const presetNames = {
   Drums: ["Kick","808 Kick","Deep Kick","Tape Kick","Trap Kick","Break Kick","Club Kick","Sub Kick","Punch Kick","Dry Kick","Snare","Snare 808","Snare Tight","Trap Snare","Rim Snare","Brush Snare","Clap","Clap Wide","Clap Stack","Clap 909"],
@@ -114,6 +128,7 @@ function serializeBuffer(buffer) {
 function serializeProject() {
   return {
     id: "autosave",
+    version: 2,
     savedAt: new Date().toISOString(),
     tempo: document.getElementById("tempoInput").value,
     stepCount,
@@ -123,11 +138,13 @@ function serializeProject() {
     pads: pads.map(pad => ({
       name: pad.name, level: pad.level, pitch: pad.pitch, pan: pad.pan,
       reverse: pad.reverse, attack: pad.attack, decay: pad.decay,
-      filter: pad.filter, resonance: pad.resonance, delay: pad.delay,
+      filter: pad.filter, filterType: pad.filterType, resonance: pad.resonance, delay: pad.delay,
       reverb: pad.reverb, presetIndex: pad.presetIndex, category: pad.category, soundModel: pad.soundModel,
       buffer: serializeBuffer(pad.buffer)
     })),
     trackMixer,
+    oscillatorEnabled,
+    oscillatorLayers,
     swing,
     modulator: {enabled: modulatorEnabled, shape: modShape, rate: modRate, depth: modDepth, target: modTarget}
   };
@@ -169,6 +186,8 @@ async function restoreProject() {
       try {
         const oldPatterns = JSON.parse(legacyPatterns);
         Object.keys(patterns).forEach(key => { if (oldPatterns[key]) patterns[key] = oldPatterns[key]; });
+        if(!Object.values(patterns).some(rows=>rows.some(row=>row.some(Boolean)))) seedStarterPatterns();
+        return true;
       } catch (error) {
         console.error("Could not migrate the old pattern save:", error);
       }
@@ -184,6 +203,7 @@ async function restoreProject() {
   if (saved.patterns) Object.keys(patterns).forEach(key => {
     if (saved.patterns[key]) patterns[key] = saved.patterns[key];
   });
+  if(!saved.version && !Object.values(patterns).some(rows=>rows.some(row=>row.some(Boolean)))) seedStarterPatterns();
   if (Array.isArray(saved.pads)) {
     for (let i=0;i<Math.min(pads.length,saved.pads.length);i++) {
       const stored = saved.pads[i];
@@ -208,6 +228,14 @@ async function restoreProject() {
     modDepth = saved.modulator.depth ?? 35;
     modTarget = saved.modulator.target || "filter";
   }
+  oscillatorEnabled = !!saved.oscillatorEnabled;
+  if (Array.isArray(saved.oscillatorLayers)) {
+    saved.oscillatorLayers.forEach((layer,i)=>{ if(oscillatorLayers[i]) Object.assign(oscillatorLayers[i],layer); });
+  }
+  const oscToggle=document.getElementById("oscToggle");
+  oscToggle.setAttribute("aria-pressed",String(oscillatorEnabled));
+  oscToggle.textContent=`OSC: ${oscillatorEnabled?"ON":"OFF"}`;
+  renderOscillatorControls();
   document.getElementById("swingControl").value = swing;
   document.getElementById("swingValue").textContent = `${swing}%`;
   document.getElementById("modShape").value = modShape;
@@ -220,7 +248,7 @@ async function restoreProject() {
   const modToggle = document.getElementById("modToggle");
   modToggle.setAttribute("aria-pressed", String(modulatorEnabled));
   modToggle.textContent = `Модулятор: ${modulatorEnabled ? "ON" : "OFF"}`;
-  document.querySelector(".seq-header span").textContent = `PATTERN ${currentPattern}`;
+  document.getElementById("activePatternTitle").textContent = `PATTERN ${currentPattern}`;
   return true;
 }
 
@@ -331,6 +359,8 @@ function selectPad(i) {
   document.getElementById("decayValue").textContent = `${pad.decay} ms`;
   document.getElementById("filterControl").value = pad.filter;
   document.getElementById("filterValue").textContent = pad.filter >= 1000 ? `${pad.filter / 1000} kHz` : `${pad.filter} Hz`;
+  document.getElementById("filterTypeControl").value = pad.filterType || "lowpass";
+  document.getElementById("filterTypeValue").textContent = document.getElementById("filterTypeControl").selectedOptions[0].text;
   document.getElementById("resControl").value = pad.resonance;
   document.getElementById("resValue").textContent = `${pad.resonance}%`;
   document.getElementById("delayControl").value = pad.delay;
@@ -536,7 +566,7 @@ function createSynthBuffer(padIndex) {
   pads[padIndex].buffer=buffer;
 }
 
-function playPad(i) {
+function playPad(i, velocity=1) {
   ensureAudio();
   let pad=pads[i];
   const track=trackMixer[i];
@@ -554,15 +584,29 @@ function playPad(i) {
   }
   const gain=audioCtx.createGain();
   gain.gain.setValueAtTime(0,audioCtx.currentTime);
-  gain.gain.linearRampToValueAtTime(pad.level,audioCtx.currentTime+pad.attack/1000);
+  gain.gain.linearRampToValueAtTime(pad.level*velocity,audioCtx.currentTime+pad.attack/1000);
   gain.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+Math.max(.05,pad.decay/1000));
   const pan=audioCtx.createStereoPanner();
   pan.pan.value=pad.pan/100;
   const filter=audioCtx.createBiquadFilter();
-  filter.type="lowpass"; filter.frequency.value=pad.filter; filter.Q.value=pad.resonance;
+  filter.type=pad.filterType || "lowpass"; filter.frequency.value=pad.filter; filter.Q.value=pad.resonance;
   const trackGain=audioCtx.createGain();
   trackGain.gain.value=track.gain;
-  source.connect(filter).connect(gain).connect(pan).connect(trackGain).connect(master);
+  source.connect(filter);
+  if(oscillatorEnabled) {
+    oscillatorLayers.forEach(layer=>{
+      if(layer.level<=0) return;
+      const oscillator=audioCtx.createOscillator();
+      const oscillatorGain=audioCtx.createGain();
+      oscillator.type=layer.waveform;
+      oscillator.frequency.value=220*Math.pow(2,(layer.semitones+pad.pitch)/12);
+      oscillatorGain.gain.value=layer.level;
+      oscillator.connect(oscillatorGain).connect(filter);
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime+pad.buffer.duration+.1);
+    });
+  }
+  filter.connect(gain).connect(pan).connect(trackGain).connect(master);
 
   if(modulatorEnabled) {
     const lfo=audioCtx.createOscillator();
@@ -599,15 +643,28 @@ function renderSequencer() {
   grid.style.setProperty("--steps",stepCount);
   grid.innerHTML="";
   for(let r=0;r<12;r++) {
+    const label=document.createElement("span");
+    label.className="seq-track-label";
+    label.textContent=pads[r].name;
+    label.title=pads[r].name;
+    grid.appendChild(label);
     for(let s=0;s<stepCount;s++) {
       const step=document.createElement("button");
-      step.className="step"+(patterns[currentPattern][r][s]?" on":"");
+      step.className="step"+(s%4===0?" bar-start":"")+(patterns[currentPattern][r][s]?" on":"");
       step.style.setProperty("--step-color",colors[r]);
       step.title=`${pads[r].name} • step ${s+1}`;
-      step.onclick=()=>{patterns[currentPattern][r][s]=!patterns[currentPattern][r][s];renderSequencer();};
+      step.setAttribute("aria-label",`${pads[r].name}, шаг ${s+1}`);
+      step.setAttribute("aria-pressed",String(patterns[currentPattern][r][s]));
+      step.onclick=()=>{
+        patterns[currentPattern][r][s]=!patterns[currentPattern][r][s];
+        document.getElementById("midiStatus").textContent=`${pads[r].name}, шаг ${s+1}: ${patterns[currentPattern][r][s]?"включён":"выключен"}`;
+        renderSequencer();
+        scheduleProjectSave();
+      };
       grid.appendChild(step);
     }
   }
+  document.getElementById("activePatternTitle").textContent=`PATTERN ${currentPattern}`;
   document.querySelectorAll(".pattern").forEach(b=>b.classList.toggle("active",b.textContent===currentPattern));
 }
 
@@ -626,6 +683,7 @@ function scheduleStep() {
   const interval=(60000/bpm)/4;
   document.querySelectorAll(".step").forEach((el,i)=>el.classList.toggle("playhead",i%stepCount===currentStep));
   for(let r=0;r<12;r++) if(patterns[currentPattern][r][currentStep]) playPad(r);
+  document.getElementById("midiStatus").textContent=`PATTERN ${currentPattern} · шаг ${currentStep+1}/${stepCount}`;
   currentStep=(currentStep+1)%stepCount;
   const swingOffset=swing>0 && currentStep%2===0 ? interval*(swing/100)*.25 : 0;
   playTimer=setTimeout(scheduleStep,interval+swingOffset);
@@ -636,6 +694,7 @@ function stopPlayback() {
   clearTimeout(playTimer);
   document.getElementById("playBtn").textContent="▶";
   document.querySelectorAll(".step").forEach(el=>el.classList.remove("playhead"));
+  document.getElementById("midiStatus").textContent=`PATTERN ${currentPattern} · остановлен`;
   currentStep=0;
 }
 
@@ -682,6 +741,190 @@ async function importFiles(files) {
   renderPads();renderSounds();selectPad(selectedPad);toast("Звуки импортированы");scheduleProjectSave();
 }
 
+const GM_DRUM_TO_PAD = new Map([
+  [35,0],[36,0],[38,1],[40,1],[39,2],[42,3],[44,3],[46,3],
+  [37,4],[54,4],[56,4],[58,4],[69,4],[70,4],[75,4],[76,4],[77,4],
+  [41,5],[43,5],[45,5],[47,5],[48,5],[50,5],
+  [49,10],[51,10],[52,10],[53,10],[55,10],[57,10],[59,10]
+]);
+
+function midiNoteToPad(note) {
+  return GM_DRUM_TO_PAD.has(note) ? GM_DRUM_TO_PAD.get(note) : ((note%12)+12)%12;
+}
+
+function readMidiVariable(bytes,state,end) {
+  let value=0,count=0;
+  while(state.offset<end) {
+    const byte=bytes[state.offset++];
+    value=(value<<7)|(byte&0x7f);
+    if((byte&0x80)===0) return value;
+    if(++count>=4) break;
+  }
+  throw new Error("Повреждён MIDI-файл: неверное VLQ-число");
+}
+
+function readMidiUint32(bytes,offset) {
+  return ((bytes[offset]*0x1000000)+(bytes[offset+1]<<16)+(bytes[offset+2]<<8)+bytes[offset+3])>>>0;
+}
+
+function parseMidiFile(arrayBuffer) {
+  const bytes=new Uint8Array(arrayBuffer);
+  const textAt=(offset,length)=>String.fromCharCode(...bytes.subarray(offset,offset+length));
+  if(bytes.length<14 || textAt(0,4)!=="MThd") throw new Error("Файл не является стандартным MIDI (SMF)");
+  const headerLength=readMidiUint32(bytes,4);
+  if(headerLength<6 || 8+headerLength>bytes.length) throw new Error("Повреждён заголовок MIDI");
+  const trackCount=(bytes[10]<<8)|bytes[11];
+  const division=(bytes[12]<<8)|bytes[13];
+  if(division&0x8000) throw new Error("SMPTE-временная сетка MIDI пока не поддерживается");
+  if(!division) throw new Error("В MIDI-файле неверная временная сетка");
+  const state={offset:8+headerLength};
+  const notes=[],tempos=[];
+  for(let trackIndex=0;trackIndex<trackCount;trackIndex++) {
+    if(state.offset+8>bytes.length || textAt(state.offset,4)!=="MTrk") throw new Error("В MIDI-файле не найдена дорожка");
+    const length=readMidiUint32(bytes,state.offset+4);
+    state.offset+=8;
+    const end=state.offset+length;
+    if(end>bytes.length) throw new Error("Обрезана MIDI-дорожка");
+    let tick=0,runningStatus=0;
+    while(state.offset<end) {
+      tick+=readMidiVariable(bytes,state,end);
+      if(state.offset>=end) break;
+      let status=bytes[state.offset];
+      if(status<0x80) {
+        if(!runningStatus) throw new Error("В MIDI-файле потерян статус события");
+        status=runningStatus;
+      } else {
+        state.offset++;
+        if(status<0xf0) runningStatus=status;
+      }
+      if(status===0xff) {
+        if(state.offset>=end) throw new Error("Обрезано MIDI meta-событие");
+        const type=bytes[state.offset++];
+        const size=readMidiVariable(bytes,state,end);
+        if(state.offset+size>end) throw new Error("Обрезаны данные MIDI meta-события");
+        if(type===0x51 && size===3) {
+          const micros=(bytes[state.offset]<<16)|(bytes[state.offset+1]<<8)|bytes[state.offset+2];
+          if(micros>0) tempos.push({tick,bpm:Math.round(60000000/micros)});
+        }
+        state.offset+=size;
+      } else if(status===0xf0 || status===0xf7) {
+        state.offset+=readMidiVariable(bytes,state,end);
+      } else {
+        const command=status&0xf0;
+        const data1=bytes[state.offset++];
+        const data2=(command===0xc0 || command===0xd0)?0:bytes[state.offset++];
+        if(state.offset>end) throw new Error("Обрезано MIDI-событие");
+        if(command===0x90 && data2>0) notes.push({tick,note:data1,velocity:data2});
+      }
+    }
+    state.offset=end;
+  }
+  return {division,notes,tempos:tempos.sort((a,b)=>a.tick-b.tick)};
+}
+
+async function importMidiFile(file) {
+  try {
+    const midi=parseMidiFile(await file.arrayBuffer());
+    const highestStep=midi.notes.reduce((max,event)=>Math.max(max,Math.round(event.tick*4/midi.division)),0);
+    stepCount=highestStep<16?16:highestStep<32?32:64;
+    document.getElementById("stepCount").value=String(stepCount);
+    patterns[currentPattern]=Array.from({length:12},()=>Array(64).fill(false));
+    midi.notes.forEach(event=>{
+      const step=Math.round(event.tick*4/midi.division);
+      if(step<stepCount) patterns[currentPattern][midiNoteToPad(event.note)][step]=true;
+    });
+    if(midi.tempos.length) document.getElementById("tempoInput").value=String(Math.max(40,Math.min(240,midi.tempos[0].bpm)));
+    renderSequencer();
+    document.getElementById("midiStatus").textContent=`Импортировано нот: ${midi.notes.length} · PATTERN ${currentPattern}`;
+    scheduleProjectSave();
+    toast(`MIDI загружен: ${midi.notes.length} нот`);
+  } catch(error) {
+    console.error("MIDI import failed:",error);
+    toast("Не удалось импортировать MIDI: "+error.message);
+    document.getElementById("midiStatus").textContent="Ошибка импорта MIDI";
+  }
+}
+
+function writeMidiVariable(value) {
+  let remaining=value&0x7f;
+  while((value>>=7)) remaining=(remaining<<8)|((value&0x7f)|0x80);
+  const bytes=[];
+  while(true) {
+    bytes.push(remaining&0xff);
+    if(remaining&0x80) remaining>>=8;
+    else break;
+  }
+  return bytes;
+}
+
+function encodeCurrentPatternAsMidi() {
+  const ticksPerQuarter=480;
+  const bpm=Math.max(40,Math.min(240,Number(document.getElementById("tempoInput").value)||120));
+  const micros=Math.round(60000000/bpm);
+  const events=[{tick:0,priority:-1,data:[0xff,0x51,3,(micros>>16)&0xff,(micros>>8)&0xff,micros&0xff]}];
+  for(let row=0;row<12;row++) for(let step=0;step<stepCount;step++) {
+    if(!patterns[currentPattern][row][step]) continue;
+    const tick=step*ticksPerQuarter/4;
+    const note=60+row;
+    events.push({tick,priority:1,data:[0x99,note,100]});
+    events.push({tick:tick+60,priority:0,data:[0x89,note,0]});
+  }
+  events.sort((a,b)=>a.tick-b.tick||a.priority-b.priority);
+  const track=[];
+  let previousTick=0;
+  events.forEach(event=>{
+    track.push(...writeMidiVariable(event.tick-previousTick),...event.data);
+    previousTick=event.tick;
+  });
+  track.push(0,0xff,0x2f,0);
+  const header=[0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,(ticksPerQuarter>>8)&0xff,ticksPerQuarter&0xff];
+  const trackHeader=[0x4d,0x54,0x72,0x6b,(track.length>>>24)&0xff,(track.length>>>16)&0xff,(track.length>>>8)&0xff,track.length&0xff];
+  return new Uint8Array([...header,...trackHeader,...track]);
+}
+
+function exportCurrentPatternAsMidi() {
+  const data=encodeCurrentPatternAsMidi();
+  const url=URL.createObjectURL(new Blob([data],{type:"audio/midi"}));
+  const link=document.createElement("a");
+  link.href=url;
+  link.download=`babuin-bit-pattern-${currentPattern}.mid`;
+  link.click();
+  URL.revokeObjectURL(url);
+  toast(`PATTERN ${currentPattern} экспортирован в MIDI`);
+}
+
+async function connectMidiInput() {
+  if(!navigator.requestMIDIAccess) {
+    document.getElementById("midiStatus").textContent="Web MIDI недоступен в этом браузере";
+    toast("Для MIDI-устройств откройте приложение в Chrome или Edge");
+    return;
+  }
+  try {
+    midiAccess=await navigator.requestMIDIAccess();
+    const attachInputs=()=>{
+      const inputs=[...midiAccess.inputs.values()];
+      inputs.forEach(input=>{
+        input.onmidimessage=event=>{
+          const [status,note,velocity]=event.data;
+          if((status&0xf0)===0x90 && velocity>0) {
+            const padIndex=midiNoteToPad(note);
+            playPad(padIndex,velocity/127);
+            document.getElementById("midiStatus").textContent=`MIDI IN · ${input.name} → ${pads[padIndex].name}`;
+          }
+        };
+      });
+      document.getElementById("midiStatus").textContent=inputs.length?`MIDI IN · ${inputs.length} устройство(а) подключено`:"MIDI IN · подключите устройство";
+    };
+    midiAccess.onstatechange=attachInputs;
+    attachInputs();
+    toast("MIDI-вход готов");
+  } catch(error) {
+    console.error("MIDI access failed:",error);
+    document.getElementById("midiStatus").textContent="MIDI-доступ отклонён";
+    toast("Не удалось получить доступ к MIDI: "+error.message);
+  }
+}
+
 async function recordAudio() {
   if(!navigator.mediaDevices?.getUserMedia){toast("Запись недоступна в этом браузере");return;}
   try {
@@ -707,6 +950,25 @@ function toast(message) {
   clearTimeout(el.timer);el.timer=setTimeout(()=>el.classList.remove("show"),2200);
 }
 
+function renderOscillatorControls() {
+  const list=document.getElementById("oscillatorList");
+  if(!list) return;
+  list.innerHTML="";
+  oscillatorLayers.forEach((layer,index)=>{
+    const section=document.createElement("section");
+    section.className="oscillator-layer";
+    section.innerHTML=`<div class="oscillator-layer-title"><span>OSC ${index+1}</span><output id="oscLevelValue${index}">${Math.round(layer.level*100)}%</output></div><select id="oscWave${index}" aria-label="OSC ${index+1} waveform"><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="sawtooth">Saw</option><option value="square">Square</option></select><div class="oscillator-layer-controls"><label>Pitch <input id="oscPitch${index}" type="range" min="-24" max="24" value="${layer.semitones}"><output id="oscPitchValue${index}">${layer.semitones} st</output></label><label>Level <input id="oscLevel${index}" type="range" min="0" max="100" value="${Math.round(layer.level*100)}"></label></div>`;
+    list.appendChild(section);
+    const wave=document.getElementById(`oscWave${index}`);
+    wave.value=layer.waveform;
+    wave.onchange=()=>{layer.waveform=wave.value;};
+    const pitch=document.getElementById(`oscPitch${index}`);
+    pitch.oninput=()=>{layer.semitones=Number(pitch.value);document.getElementById(`oscPitchValue${index}`).textContent=`${layer.semitones} st`;};
+    const level=document.getElementById(`oscLevel${index}`);
+    level.oninput=()=>{layer.level=Number(level.value)/100;document.getElementById(`oscLevelValue${index}`).textContent=`${level.value}%`;};
+  });
+}
+
 function setupControls() {
   const bind=(id,out,format,onchange)=>{
     const el=document.getElementById(id),outEl=document.getElementById(out);
@@ -718,6 +980,10 @@ function setupControls() {
   bind("attackControl","attackValue",v=>v+" ms",v=>pads[selectedPad].attack=v);
   bind("decayControl","decayValue",v=>(v*10)+" ms",v=>pads[selectedPad].decay=v*10);
   bind("filterControl","filterValue",v=>v>=1000?(v/1000)+" kHz":v+" Hz",v=>pads[selectedPad].filter=v);
+  document.getElementById("filterTypeControl").onchange=event=>{
+    pads[selectedPad].filterType=event.target.value;
+    document.getElementById("filterTypeValue").textContent=event.target.selectedOptions[0].text;
+  };
   bind("resControl","resValue",v=>v+"%",v=>pads[selectedPad].resonance=v);
   bind("delayControl","delayValue",v=>v+"%",v=>pads[selectedPad].delay=v);
   bind("reverbControl","reverbValue",v=>v+"%",v=>pads[selectedPad].reverb=v);
@@ -746,6 +1012,12 @@ function setupControls() {
     modTarget=event.target.value;
     document.getElementById("modTargetValue").textContent=event.target.selectedOptions[0].text;
   };
+  document.getElementById("oscToggle").onclick=event=>{
+    oscillatorEnabled=!oscillatorEnabled;
+    event.currentTarget.setAttribute("aria-pressed",String(oscillatorEnabled));
+    event.currentTarget.textContent=`OSC: ${oscillatorEnabled?"ON":"OFF"}`;
+  };
+  renderOscillatorControls();
 }
 
 document.getElementById("addSoundBtn").onclick=()=>document.getElementById("fileInput").click();
@@ -760,15 +1032,30 @@ document.getElementById("copyPatternBtn").onclick=()=>{
   const order=["A","B","C","D"];
   const next=order[(order.indexOf(currentPattern)+1)%order.length];
   patterns[next]=patterns[currentPattern].map(row=>[...row]);
-  toast(`Паттерн ${currentPattern} скопирован в ${next}`);
+  currentPattern=next;
+  renderSequencer();
+  document.getElementById("midiStatus").textContent=`PATTERN ${currentPattern} · копия предыдущего`;
+  toast(`Паттерн скопирован в ${next}`);
 };
-document.querySelectorAll(".pattern").forEach(btn=>btn.onclick=()=>{currentPattern=btn.textContent;renderSequencer();document.querySelector(".seq-header span").textContent="PATTERN "+currentPattern;});
+document.querySelectorAll(".pattern").forEach(btn=>btn.onclick=()=>{
+  currentPattern=btn.textContent.trim();
+  renderSequencer();
+  document.getElementById("midiStatus").textContent=`PATTERN ${currentPattern} выбран`;
+});
 document.querySelectorAll("[data-inspector]").forEach(btn=>btn.onclick=()=>{
   document.querySelectorAll("[data-inspector]").forEach(b=>b.classList.remove("active"));btn.classList.add("active");
-  ["Sample","Fx","Seq"].forEach(name=>document.getElementById("inspector"+name).classList.toggle("hidden",name.toLowerCase()!==btn.dataset.inspector));
+  ["Sample","Fx","Osc","Seq"].forEach(name=>document.getElementById("inspector"+name).classList.toggle("hidden",name.toLowerCase()!==btn.dataset.inspector));
 });
 document.getElementById("sliceGridBtn").onclick=()=>toast("Сетка слайсов добавлена");
 document.getElementById("sliceDetectBtn").onclick=()=>toast("Обнаружено 4 слайса");
+document.getElementById("importMidiBtn").onclick=()=>document.getElementById("midiInput").click();
+document.getElementById("midiInput").onchange=event=>{
+  const file=event.target.files[0];
+  if(file) importMidiFile(file);
+  event.target.value="";
+};
+document.getElementById("exportMidiBtn").onclick=exportCurrentPatternAsMidi;
+document.getElementById("midiDeviceBtn").onclick=connectMidiInput;
 document.getElementById("saveBtn").onclick=()=>{
   clearTimeout(saveTimer);
   saveProject(true).catch(error=>{
@@ -816,6 +1103,7 @@ async function initializeApp() {
   setupControls();
   try {
     const restored=await restoreProject();
+    if(!restored) seedStarterPatterns();
     renderPads();
     renderSounds();
     renderMixer();
@@ -824,6 +1112,7 @@ async function initializeApp() {
     if(restored) toast("Последний проект восстановлен");
   } catch(error) {
     console.error("Project restore failed:",error);
+    seedStarterPatterns();
     renderPads();
     renderSounds();
     renderMixer();

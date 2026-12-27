@@ -67,9 +67,18 @@ output { color: white; text-align: right; }
 .toggle.on { background: var(--orange); }.toggle.on::after { left: 23px; }
 .slice-buttons { display: flex; gap: 7px; }
 .fx-row { grid-template-columns: 78px 1fr 58px; margin: 18px 0; }
+.fx-row select { width: 100%; height: 32px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel-2); color: var(--text); }
 .pattern-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .pattern { height: 44px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: white; cursor: pointer; }
 .pattern.active { border-color: var(--orange); background: #493025; }
+.help-text, .midi-help { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.midi-help { border-top: 1px solid var(--line); padding-top: 10px; }
+.oscillator-list { display: grid; gap: 8px; margin-top: 12px; }
+.oscillator-layer { display: grid; gap: 5px; padding: 8px; background: #191b1d; border: 1px solid var(--line); border-radius: 7px; }
+.oscillator-layer-title { display: flex; justify-content: space-between; color: var(--text); font-size: 12px; }
+.oscillator-layer select { width: 100%; height: 30px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel-2); color: var(--text); }
+.oscillator-layer-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.oscillator-layer label { display: grid; gap: 3px; color: var(--muted); font-size: 10px; }
 .sequencer { border-top: 1px solid var(--line); background: var(--panel); padding: 10px 14px; min-height: 0; }
 .sequencer { display: grid; grid-template-columns: 430px 1fr; gap: 12px; }
 .mixer { border-right: 1px solid var(--line); padding-right: 12px; min-height: 0; }
@@ -82,10 +91,19 @@ output { color: white; text-align: right; }
 .track-button { width:18px; height:20px; border:1px solid var(--line); border-radius:4px; background:var(--panel-2); color:var(--muted); padding:0; font-size:9px; cursor:pointer; }
 .track-button.active { background:var(--orange); color:white; }
 .pattern-area { min-width: 0; }
-.seq-header { height: 32px; display: flex; justify-content: space-between; align-items: flex-start; color: var(--muted); font-size: 12px; }
-.seq-grid { height: calc(100% - 32px); display: grid; grid-template-columns: repeat(var(--steps), 1fr); grid-template-rows: repeat(12, 1fr); gap: 3px; overflow: hidden; }
+.seq-header { height: 66px; color: var(--muted); font-size: 12px; }
+.seq-header-top { height: 30px; display: flex; align-items: center; gap: 8px; }
+.seq-header-top > span { min-width: 62px; color: var(--text); }
+.compact-patterns { display: flex; gap: 3px; }
+.compact-patterns .pattern { width: 25px; height: 24px; padding: 0; font-size: 11px; }
+.seq-header-top .small-button { height: 25px; margin-left: auto; font-size: 10px; padding: 0 6px; }
+.midi-toolbar { height: 30px; display: flex; align-items: center; gap: 4px; }
+.midi-toolbar .small-button { height: 24px; padding: 0 6px; font-size: 10px; white-space: nowrap; }
+.midi-status { min-width: 0; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--muted); }
+.seq-grid { height: calc(100% - 66px); display: grid; grid-template-columns: 58px repeat(var(--steps), minmax(0, 1fr)); grid-template-rows: repeat(12, minmax(0, 1fr)); gap: 3px; overflow: hidden; }
+.seq-track-label { display: flex; align-items: center; overflow: hidden; color: var(--muted); font-size: 9px; white-space: nowrap; text-overflow: ellipsis; }
 .step { border: 1px solid #34383b; background: #292c2f; border-radius: 3px; cursor: pointer; min-height: 8px; }
-.step:nth-child(4n+1) { border-left-color: #697078; }
+.step.bar-start { border-left-color: #697078; }
 .step.on { background: var(--step-color, var(--orange)); box-shadow: inset 0 0 5px rgba(255,255,255,.25); }
 .step.playhead { outline: 2px solid var(--yellow); outline-offset: -1px; }
 .toast { position: fixed; right: 18px; bottom: 18px; background: #34383c; color: white; padding: 10px 14px; border-radius: 7px; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; }
@@ -112,8 +130,13 @@ output { color: white; text-align: right; }
   .inspector { order: 2; min-height: 340px; border-top: 1px solid var(--line); }
   .pad-grid { min-height: 350px; gap: 7px; padding: 10px; }
   .pad-name { font-size: 12px; }
-  .sequencer { grid-template-columns: 1fr; grid-template-rows: 160px 150px; height: 340px; gap: 8px; }
+  .sequencer { grid-template-columns: 1fr; grid-template-rows: 160px 220px; height: 420px; gap: 8px; }
   .mixer { border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 6px; overflow-x: auto; }
   .mixer-tracks { min-width: 390px; }
   .mixer-fader { width: 20px; }
+  .seq-header { height: 78px; }
+  .midi-toolbar { height: 42px; flex-wrap: wrap; align-content: center; }
+  .midi-status { display: none; }
+  .seq-grid { height: calc(100% - 78px); grid-template-columns: 48px repeat(var(--steps), minmax(0, 1fr)); gap: 2px; }
+  .seq-track-label { font-size: 8px; }
 }

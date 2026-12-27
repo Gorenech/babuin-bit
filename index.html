@@ -87,6 +87,7 @@
         <div class="panel-tabs inspector-tabs">
           <button class="tab active" data-inspector="sample">Sample</button>
           <button class="tab" data-inspector="fx">FX</button>
+          <button class="tab" data-inspector="osc">OSC</button>
           <button class="tab" data-inspector="seq">Sequence</button>
         </div>
 
@@ -117,6 +118,14 @@
 
         <div class="inspector-content hidden" id="inspectorFx">
           <h3>Effects</h3>
+          <label class="fx-row">Filter type
+            <select id="filterTypeControl">
+              <option value="lowpass">Low-pass</option><option value="highpass">High-pass</option>
+              <option value="bandpass">Band-pass</option><option value="notch">Notch</option>
+              <option value="peaking">Peaking</option><option value="allpass">All-pass</option>
+            </select>
+            <output id="filterTypeValue">Low-pass</output>
+          </label>
           <label class="fx-row">Filter <input id="filterControl" type="range" min="100" max="15000" value="15000"><output id="filterValue">15 kHz</output></label>
           <label class="fx-row">Resonance <input id="resControl" type="range" min="0" max="20" value="0"><output id="resValue">0%</output></label>
           <label class="fx-row">Delay <input id="delayControl" type="range" min="0" max="100" value="0"><output id="delayValue">0%</output></label>
@@ -135,14 +144,23 @@
           <button class="small-button" id="modToggle" aria-pressed="false">Модулятор: OFF</button>
         </div>
 
+        <div class="inspector-content hidden" id="inspectorOsc">
+          <h3>Трёхслойный осциллятор</h3>
+          <button class="small-button" id="oscToggle" aria-pressed="false">OSC: OFF</button>
+          <p class="help-text">Смешивает до трёх тоновых слоёв с выбранным сэмплом.</p>
+          <div class="oscillator-list" id="oscillatorList"></div>
+        </div>
+
         <div class="inspector-content hidden" id="inspectorSeq">
-          <h3>Pattern</h3>
+          <h3>Секвенсор и паттерны</h3>
+          <p class="help-text">Нажимайте клетки в сетке, чтобы включать шаги. ▶ запускает ритм. A–D — четыре независимых паттерна.</p>
           <div class="pattern-list" id="patternList">
             <button class="pattern active">A</button><button class="pattern">B</button>
             <button class="pattern">C</button><button class="pattern">D</button>
           </div>
           <label class="fx-row">Swing <input id="swingControl" type="range" min="0" max="75" value="0"><output id="swingValue">0%</output></label>
           <label class="fx-row">Humanize <input id="humanizeControl" type="range" min="0" max="100" value="0"><output id="humanizeValue">0%</output></label>
+          <div class="midi-help">Import MIDI загружает .mid/.midi в выбранный паттерн; Export MIDI сохраняет его как стандартный MIDI-файл. MIDI IN принимает ноты с устройства. GM-ноты ударных сопоставляются пэдам.</div>
         </div>
       </aside>
     </main>
@@ -154,8 +172,21 @@
       </div>
       <div class="pattern-area">
         <div class="seq-header">
-          <span>PATTERN A</span>
-          <button class="small-button" id="copyPatternBtn">Copy</button>
+          <div class="seq-header-top">
+            <span id="activePatternTitle">PATTERN A</span>
+            <div class="pattern-list compact-patterns" id="quickPatterns">
+              <button class="pattern active">A</button><button class="pattern">B</button>
+              <button class="pattern">C</button><button class="pattern">D</button>
+            </div>
+            <button class="small-button" id="copyPatternBtn">Copy → next</button>
+          </div>
+          <div class="midi-toolbar">
+            <button class="small-button" id="importMidiBtn">Import MIDI</button>
+            <button class="small-button" id="exportMidiBtn">Export MIDI</button>
+            <button class="small-button" id="midiDeviceBtn">MIDI IN</button>
+            <input id="midiInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden />
+            <span class="midi-status" id="midiStatus">Сетка: редактируйте шаги, затем нажмите ▶</span>
+          </div>
         </div>
         <div class="seq-grid" id="seqGrid"></div>
       </div>

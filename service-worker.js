@@ -1,11 +1,11 @@
-const CACHE_NAME = "babuin-bit-v5";
+const CACHE_NAME = "babuin-bit-v6";
 const APP_SHELL = [
-  "./?build=5",
-  "./index.html?build=5",
-  "./styles.css?build=5",
-  "./app.js?build=5",
-  "./manifest.webmanifest?build=5",
-  "./icon.svg?build=5"
+  "./?build=6",
+  "./index.html?build=6",
+  "./styles.css?build=6",
+  "./app.js?build=6",
+  "./manifest.webmanifest?build=6",
+  "./icon.svg?build=6"
 ];
 
 self.addEventListener("install", event => {
