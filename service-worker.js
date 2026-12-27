@@ -1,4 +1,4 @@
-const CACHE_NAME = "babuin-bit-v1";
+const CACHE_NAME = "babuin-bit-v3";
 const APP_SHELL = [
   "./",
   "./index.html",

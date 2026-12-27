@@ -2,6 +2,7 @@ const colors = ["#ff6b2c","#ffc84a","#57d3d0","#8ed66d","#cb7cff","#ff7c99","#55
 const pads = Array.from({length: 12}, (_, i) => ({
   id: i,
   name: ["Kick","Snare","Clap","Hi-hat","Perc","Tom","Bass","Synth","Chop","Vox","Crash","FX"][i],
+  category: ["Drums","Drums","Drums","Percussion","Percussion","Percussion","Bass","Synth","Vocal","Vocal","Percussion","FX"][i],
   buffer: null,
   level: 1, pitch: 0, pan: 0, reverse: false, attack: 5, decay: 250,
   filter: 15000, resonance: 0, delay: 0, reverb: 0
@@ -32,12 +33,59 @@ const presetNames = {
   Bass: ["Sub Bass","Deep Sub","Reese","Acid 303","Moog Bass","FM Bass","Tape Bass","Dist Bass","Warm Bass","Dark Bass","Punch Bass","Rubber Bass","Neon Bass","Fretless","OW Bass","Square Bass","Saw Bass","Pluck Bass","Jungle Bass","Garage Bass"],
   Synth: ["Warm Pad","Dark Pad","Air Pad","Analog Pad","Glass Pad","Choir Pad","Pluck","Tape Pluck","Dream Pluck","Perc Pluck","Bell","Glass Bell","Kalimba","Mallet","Lead","Saw Lead","Square Lead","Arp","Digital Arp","Rave Stab"],
   Vocal: ["Ah","Oh","Yeah","Hey","Woo","Ooh","Vox Loop","Choir Ah","Choir Ooh","Whisper","Breath","Chop 1","Chop 2","Chop 3","Vocal Rise","Vocal Fall","Vocal Hit","Robot Voice","Soul Adlib","Harmony"],
-  FX: ["Impact","Reverse Cymbal","Riser","Downer","Laser","Sweep","Noise","Vinyl Noise","Tape Stop","Rewind","Explosion","Zap","Alarm","Computer","Glitch","Static","Rain","Thunder","Wind","Vinyl Scratch"]
+  FX: ["Impact","Reverse Cymbal","Riser","Downer","Laser","Sweep","Noise","Vinyl Noise","Tape Stop","Rewind","Explosion","Zap","Alarm","Computer","Glitch","Static","Rain","Thunder","Wind","Vinyl Scratch"],
+  Electrical: ["Arc Snap","Power Arc","Live Wire","Tesla Coil","Fuse Pop","Static Discharge","Electric Crack","Neon Buzz","Relay Spark","Cable Short","Plasma Tick","HV Stutter","Spark Shower","Arc Flare","Switch Flash","Grid Crackle","Ion Burst","Wire Sizzle","Electric Bite","Power Surge"],
+  Metallic: ["Bronze Bell","Iron Bell","Crystal Glass Bell","Temple Bell","Handbell","Bell Cluster","Anvil Ring","Steel Beam","Pipe Resonance","Metal Sheet","Gong Bloom","Small Gong","Wind Chime","Dented Cymbal","Singing Bowl","Metallic Ping","Bell Swarm","Rail Ring","Chrome Hit","Brass Plate"],
+  Impacts: ["Airburst","Cannon Thump","Cinematic Boom","Dust Blast","Pressure Pop","Sub Impact","Shatter Hit","Debris Burst","Heavy Slam","Door Impact","Stone Crash","Wood Crack","Metal Slam","Whoosh Hit","Reverse Boom","Shockwave","Punch Impact","Deep Explosion","Flash Burst","Crushing Hit"],
+  Nature: ["Forest Wind","Pine Gust","Dry Leaves","Forest Floor","Campfire","Fire Roar","Twig Snap","Distant Owl","Night Forest","Dawn Birds","Autumn Branch","Cave Wind","Desert Gust","Grass Rustle","Mountain Air","Forest Ambience","Crackling Ember","Frozen Branch","Jungle Canopy","Meadow Insects"],
+  Weather: ["Close Thunder","Distant Thunder","Thunder Roll","Rain Downpour","Roof Rain","Window Rain","Heavy Rain","Light Rain","Windstorm","Gust Front","Hail Burst","Snow Squall","Tornado Wind","Lightning Storm","Rain on Leaves","Rain on Metal","Thunder Crack","Storm Tail","Icy Wind","Monsoon Sheet"],
+  Animals: ["Songbird Call","Robin Phrase","Crow Caw","Raven Croak","Eagle Cry","Owl Hoot","Dove Flutter","Duck Quack","Goose Honk","Frog Croak","Bullfrog Chorus","Tree Frog","Dog Bark","Puppy Yelp","Wolf Howl","Cat Meow","Big Cat Growl","Horse Whinny","Bat Chirp","Cricket Pulse"],
+  Water: ["Single Water Drop","Cave Drip","Rain Puddle","Small Splash","Deep Splash","Bubble Rise","Bubble Pop","Underwater Plop","Stream Ripple","River Rush","Ocean Swell","Wave Break","Water Pour","Boiling Bubbles","Fountain Spray","Ice Crack","Ice Drop","Mud Plop","Whirlpool","Shallow Lapping"],
+  Machines: ["Old Motor Start","Electric Motor","Diesel Idle","Engine Rev","Gear Train","Loose Bearing","Fan Rotor","Servo Sweep","Hydraulic Pump","Pneumatic Release","Machine Gunner","Printing Press","Old Elevator","Clockwork","Power Tool","Drone Motor","Arcade Mechanism","Industrial Alarm","Transformer Hum","Conveyor Belt"],
+  Textures: ["Vinyl Dust","Tape Hiss","Tape Flutter","Radio Static","Shortwave Sweep","Digital Glitch","Bitcrush Burst","Crackling Static","Granular Hiss","Lo-Fi Wobble","Film Projector","Needle Drop","Data Corruption","Pink Noise Puff","White Noise Flick","Cassette Stop","Scratched Record","Fuzzy Pulse","Broken Signal","Noise Gate Chop"]
 };
+
+function getSourceModel(category, name, index) {
+  const label = name.toLowerCase();
+  if (category === "Electrical") return "arc";
+  if (category === "Metallic") return /anvil|beam|pipe|sheet|gong|chime|bowl|plate|rail|cymbal/i.test(name) ? "metalStrike" : "bell";
+  if (category === "Impacts") return /whoosh|reverse/i.test(name) ? "whoosh" : "blast";
+  if (category === "Weather") return /thunder|lightning/i.test(name) ? "thunder" : /rain|hail|monsoon/i.test(name) ? "rain" : "wind";
+  if (category === "Nature") return /fire|ember/i.test(name) ? "fire" : /insect/i.test(name) ? "animalInsect" : /bird|owl/i.test(name) ? "animalBird" : /wind|gust|air/i.test(name) ? "wind" : "texture";
+  if (category === "Animals") return /frog/i.test(name) ? "animalFrog" : /cricket|bat/i.test(name) ? "animalInsect" : /bird|robin|crow|raven|eagle|owl|dove|duck|goose/i.test(name) ? "animalBird" : "animalMammal";
+  if (category === "Water") return "water";
+  if (category === "Machines") return "machine";
+  if (category === "Textures") return "texture";
+  if (category === "Bass") return "bass";
+  if (category === "Vocal") return "voice";
+  if (category === "FX") {
+    if (/thunder/i.test(name)) return "thunder";
+    if (/rain/i.test(name)) return "rain";
+    if (/wind/i.test(name)) return "wind";
+    if (/impact|explosion|boom|burst/i.test(name)) return "blast";
+    if (/zap|laser|spark|electric/i.test(name)) return "arc";
+    if (/reverse|sweep|riser|downer/i.test(name)) return "whoosh";
+    return "texture";
+  }
+  if (category === "Drums") {
+    if (/kick/i.test(name)) return "kick";
+    if (/snare|rim/i.test(name)) return "snare";
+    if (/clap/i.test(name)) return "clap";
+    return "hat";
+  }
+  if (category === "Percussion") {
+    if (/bell|cowbell|triangle|cymbal|crash/i.test(name)) return "bell";
+    if (/shaker|cabasa|maracas|tambourine/i.test(name)) return "texture";
+    return index % 2 ? "percussion" : "metalStrike";
+  }
+  if (/bell|kalimba|mallet/i.test(label)) return "bell";
+  if (category === "Synth") return "synth";
+  return "percussion";
+}
 
 const soundLibrary = [];
 Object.entries(presetNames).forEach(([category,names]) => {
-  names.forEach((name,index) => soundLibrary.push({name,category,index}));
+  names.forEach((name,index) => soundLibrary.push({name,category,index,model: getSourceModel(category,name,index)}));
 });
 
 function openProjectDatabase() {
@@ -76,7 +124,7 @@ function serializeProject() {
       name: pad.name, level: pad.level, pitch: pad.pitch, pan: pad.pan,
       reverse: pad.reverse, attack: pad.attack, decay: pad.decay,
       filter: pad.filter, resonance: pad.resonance, delay: pad.delay,
-      reverb: pad.reverb, presetIndex: pad.presetIndex, category: pad.category,
+      reverb: pad.reverb, presetIndex: pad.presetIndex, category: pad.category, soundModel: pad.soundModel,
       buffer: serializeBuffer(pad.buffer)
     })),
     trackMixer,
@@ -209,18 +257,19 @@ function renderSounds() {
     (!query || sound.name.toLowerCase().includes(query) || sound.category.toLowerCase().includes(query))
   );
 
-  document.getElementById("soundSearch").placeholder = `${filtered.length} of 120 sounds`;
+  document.getElementById("soundSearch").placeholder = `${filtered.length} of ${soundLibrary.length} sounds`;
   filtered.forEach((sound) => {
     const libraryIndex = soundLibrary.indexOf(sound);
     const item = document.createElement("div");
     item.className = "sound-item";
-    const categoryIndex = ["Drums","Percussion","Bass","Synth","Vocal","FX"].indexOf(sound.category);
+    const categoryIndex = Object.keys(presetNames).indexOf(sound.category) % colors.length;
     item.innerHTML = `<span class="sound-dot" style="background:${colors[categoryIndex] || colors[0]}">${libraryIndex + 1}</span><span>${sound.name}<small style="display:block;color:#777;font-size:10px">${sound.category}</small></span><span>＋</span>`;
     item.onclick = () => {
       const pad = pads[selectedPad];
       pad.name = sound.name;
       pad.presetIndex = libraryIndex;
       pad.category = sound.category;
+      pad.soundModel = sound.model;
       pad.buffer = null;
       createSynthBuffer(selectedPad);
       playPad(selectedPad);
@@ -295,25 +344,185 @@ function selectPad(i) {
 function createSynthBuffer(padIndex) {
   ensureAudio();
   const pad = pads[padIndex];
-  const seed = pad.presetIndex ?? padIndex;
-  const seconds = .14 + ((seed % 9) * .018) + (seed % 5 === 0 ? .12 : 0);
-  const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * seconds, audioCtx.sampleRate);
+  const preset = Number.isInteger(pad.presetIndex) ? soundLibrary[pad.presetIndex] : null;
+  const model = pad.soundModel || (preset && preset.model) || getSourceModel(pad.category || "Drums",pad.name,padIndex);
+  let seed = ((pad.presetIndex ?? padIndex) + 1) * 2654435761;
+  const random = () => {
+    seed = (seed + 0x6D2B79F5) >>> 0;
+    let value = seed;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+  const durationByModel = {
+    arc:.34, bell:2.25, metalStrike:1.75, blast:.95, whoosh:1.15,
+    thunder:2.65, rain:2.1, wind:2.0, fire:1.15, animalBird:.95,
+    animalFrog:.75, animalMammal:.8, animalInsect:.72, water:1.35,
+    machine:1.3, texture:.9, kick:.42, snare:.32, clap:.36, hat:.28,
+    percussion:.62, bass:.72, synth:.92, voice:.7
+  };
+  const seconds = (durationByModel[model] || .65) * (.88 + random() * .24);
+  const sampleRate = audioCtx.sampleRate;
+  const frameCount = Math.ceil(sampleRate * seconds);
+  const buffer = audioCtx.createBuffer(1, frameCount, sampleRate);
   const data = buffer.getChannelData(0);
-  for (let i=0;i<data.length;i++) {
-    const t=i/audioCtx.sampleRate;
-    const env=Math.exp(-t*(5+(padIndex%5)*2));
+  const noise = new Float32Array(frameCount);
+  let lowNoise = 0, midNoise = 0;
+  for (let i=0;i<frameCount;i++) {
+    const white = random() * 2 - 1;
+    lowNoise += .0035 * (white - lowNoise);
+    midNoise += .085 * (white - midNoise);
+    noise[i] = white;
+  }
+  const events = [];
+  const eventCount = model === "rain" || model === "water" ? 22 : model === "arc" || model === "fire" || model === "texture" ? 12 : 5;
+  for (let i=0;i<eventCount;i++) {
+    events.push({at:random()*seconds, width:.0015+random()*.018, level:.25+random()*.75});
+  }
+  const baseFrequency = 170 + random() * 520;
+  const partialRatios = model === "bell" ? [1,2.23,3.01,4.17,5.42,6.76,8.91] : [1,2.76,4.31,6.19,7.83,10.4];
+  const partialLevels = [.65,.45,.32,.23,.16,.11,.08];
+  let windSlow = 0;
+  for (let i=0;i<frameCount;i++) {
+    const t=i/sampleRate, progress=t/seconds;
+    const white=noise[i], high=white-(i ? noise[i-1] : 0), mid=white-midNoise, low=lowNoise;
     let sample=0;
-    if (pad.category === "Drums" && pad.presetIndex !== undefined && seed % 8 === 0)
-      sample=Math.sin(2*Math.PI*(70*Math.exp(-t*9)+35)*t)*env;
-    else if (["Drums","Percussion","FX"].includes(pad.category))
-      sample=(Math.random()*2-1)*env*Math.exp(-t*(2+(seed%7)));
-    else if (pad.category === "Bass")
-      sample=(Math.sin(2*Math.PI*(55+(seed%18)*4)*t)+.35*Math.sin(2*Math.PI*(110+(seed%18)*8)*t))*env*.55;
-    else if (pad.category === "Vocal")
-      sample=(Math.sin(2*Math.PI*(220+(seed%13)*18)*t)+.25*Math.sin(2*Math.PI*(440+(seed%7)*12)*t))*env*.45;
-    else
-      sample=(Math.sin(2*Math.PI*(180+(seed%24)*19)*t)+.3*Math.sin(2*Math.PI*(360+(seed%12)*19)*t))*env*.5;
-    data[i]=sample;
+    let transient=0;
+    for (const event of events) {
+      const age=t-event.at;
+      if (age>=0 && age<event.width*5) transient += event.level*Math.exp(-age/(event.width*.75));
+    }
+
+    switch(model) {
+      case "arc":
+        sample=(high*.72+mid*.28)*(.8*Math.exp(-t*42)+transient*1.15);
+        sample+=Math.sin(2*Math.PI*(1800+random()*2600)*t)*.035*Math.exp(-t*18);
+        break;
+      case "bell":
+      case "metalStrike": {
+        const strike=model==="metalStrike" ? Math.exp(-t*30)*.22 : Math.exp(-t*48)*.055;
+        const inharmonic=model==="metalStrike" ? [1,1.47,2.31,3.89,5.17,7.03] : partialRatios;
+        for(let p=0;p<inharmonic.length;p++) {
+          const ratio=inharmonic[p];
+          const mod=1+Math.sin(2*Math.PI*(2.4+p*.31)*t)*(.0014+(p%3)*.0004);
+          const decay=seconds*(.18+p*.095);
+          sample+=Math.sin(2*Math.PI*baseFrequency*ratio*mod*t+p*.16)*partialLevels[p]*Math.exp(-t/decay);
+        }
+        sample+=mid*strike;
+        break;
+      }
+      case "blast":
+        sample=high*(.9*Math.exp(-t*29)+.16*Math.exp(-t*3));
+        sample+=Math.sin(2*Math.PI*(48+baseFrequency*.11)*t)*.7*Math.exp(-t*3.1);
+        sample+=Math.sin(2*Math.PI*(83+baseFrequency*.17)*t)*.29*Math.exp(-t*5.2);
+        sample+=mid*.16*Math.exp(-t*8);
+        break;
+      case "whoosh":
+        sample=(high*.58+mid*.24+low*.18)*Math.pow(Math.sin(Math.PI*Math.min(1,progress)),1.3);
+        sample+=Math.sin(2*Math.PI*(baseFrequency+progress*1200)*t)*.1*Math.exp(-t*2);
+        break;
+      case "thunder": {
+        const rumble=(.46+.34*Math.sin(2*Math.PI*(.42+random()*.08)*t))*(.25+.75*Math.min(1,t*5))*Math.exp(-t*1.28);
+        sample=low*rumble*3.2+mid*rumble*.8+high*Math.exp(-t*27)*.62;
+        sample+=Math.sin(2*Math.PI*(39+progress*9)*t)*.14*rumble;
+        break;
+      }
+      case "rain":
+        sample=(high*.13+mid*.09+low*.035)*(1-.18*progress)+transient*.32;
+        break;
+      case "wind":
+        windSlow+=.0012*(mid-windSlow);
+        sample=(low*2.9+mid*.7+windSlow*1.8)*(.48+.42*Math.sin(2*Math.PI*(.31+progress*.18)*t));
+        break;
+      case "fire":
+        sample=(low*1.25+mid*.25)*(.3+transient*1.3)+high*transient*.24;
+        break;
+      case "animalBird": {
+        sample=0;
+        for(let e=0;e<4;e++) {
+          const start=e*.16+(e%2)*.035, local=t-start;
+          if(local>=0 && local<.13) {
+            const f0=1200+((pad.presetIndex||0)%7)*125+e*85;
+            const sweep=650+((pad.presetIndex||0)%5)*90;
+            const env=Math.sin(Math.PI*local/.13)**1.4;
+            sample+=Math.sin(2*Math.PI*(f0*local+sweep*local*local))*env*.34;
+            sample+=mid*env*.055;
+          }
+        }
+        break;
+      }
+      case "animalFrog": {
+        const croak=Math.max(0,Math.sin(2*Math.PI*(4.4+baseFrequency/800)*t));
+        const tone=Math.sin(2*Math.PI*(105+baseFrequency*.12-32*progress)*t);
+        sample=(tone*.72+Math.sin(2*Math.PI*(210+baseFrequency*.24)*t)*.22+mid*.15)*Math.pow(croak,5)*Math.exp(-t*2.2);
+        break;
+      }
+      case "animalMammal": {
+        const bark=transient+Math.exp(-t*15)*.75;
+        const pitch=105+baseFrequency*.2-28*Math.min(1,t/.35);
+        sample=(Math.sin(2*Math.PI*pitch*t)+.48*Math.sin(2*Math.PI*pitch*2.1*t)+.24*Math.sin(2*Math.PI*pitch*3.7*t))*bark*.42;
+        sample+=mid*bark*.19;
+        break;
+      }
+      case "animalInsect": {
+        const pulse=Math.max(0,Math.sin(2*Math.PI*(22+baseFrequency/400)*t))**5;
+        sample=Math.sin(2*Math.PI*(4100+baseFrequency*2)*t)*pulse*Math.exp(-t*1.5)*.32;
+        sample+=high*pulse*.045;
+        break;
+      }
+      case "water": {
+        let bubbles=0;
+        for(const event of events) {
+          const age=t-event.at;
+          if(age>=0 && age<.12) bubbles+=Math.sin(2*Math.PI*(240+event.level*390)*age)*Math.exp(-age*35)*event.level;
+        }
+        sample=low*.46+mid*.18+high*.04+bubbles*.14+transient*.11;
+        break;
+      }
+      case "machine": {
+        const rpm=38+baseFrequency*.09+Math.sin(2*Math.PI*.7*t)*5;
+        sample=Math.sin(2*Math.PI*rpm*t)*.34+Math.sin(2*Math.PI*rpm*2.03*t)*.22;
+        sample+=Math.sin(2*Math.PI*(rpm*4.9)*t)*.08+mid*.28;
+        sample*=.72+.28*Math.sin(2*Math.PI*(2+baseFrequency/600)*t);
+        sample+=transient*.06;
+        break;
+      }
+      case "texture":
+        sample=(white*.32+mid*.35+high*.22+low*.1)*(.8+transient*.22);
+        sample+=Math.sin(2*Math.PI*(baseFrequency+Math.sin(t*7)*35)*t)*.08*Math.exp(-t*1.3);
+        break;
+      case "kick": {
+        const freq=45+baseFrequency*.08+150*Math.exp(-t*24);
+        sample=Math.sin(2*Math.PI*freq*t)*Math.exp(-t*10)+high*Math.exp(-t*58)*.28;
+        break;
+      }
+      case "snare":
+        sample=(high*.72+mid*.28)*Math.exp(-t*21)+Math.sin(2*Math.PI*(175+baseFrequency*.08)*t)*Math.exp(-t*18)*.48;
+        break;
+      case "clap":
+        sample=(high*.7+mid*.3)*(.72*Math.exp(-t*29)+transient*.6)*Math.exp(-t*1.4);
+        break;
+      case "hat":
+        sample=high*Math.exp(-t*(pad.name.includes("Open")?8:28))*.7+mid*Math.exp(-t*38)*.17;
+        break;
+      case "percussion":
+        sample=(Math.sin(2*Math.PI*baseFrequency*t)+.34*Math.sin(2*Math.PI*baseFrequency*2.7*t))*Math.exp(-t*8);
+        sample+=mid*Math.exp(-t*17)*.25;
+        break;
+      case "bass":
+        sample=(Math.sin(2*Math.PI*baseFrequency*.24*t)+.32*Math.sin(2*Math.PI*baseFrequency*.48*t)+.16*Math.sin(2*Math.PI*baseFrequency*.72*t))*Math.exp(-t*2.8);
+        break;
+      case "synth":
+        for(let p=1;p<=6;p++) sample+=Math.sin(2*Math.PI*baseFrequency*p*t)*(.48/p)*Math.exp(-t*(1.8+p*.3));
+        break;
+      case "voice":
+        sample=(Math.sin(2*Math.PI*(170+baseFrequency*.16)*t)*.48+Math.sin(2*Math.PI*(520+baseFrequency*.3)*t)*.28+Math.sin(2*Math.PI*(1450+baseFrequency*.5)*t)*.12+mid*.12)*Math.exp(-t*2.4);
+        sample*=.75+.25*Math.sin(2*Math.PI*5.1*t);
+        break;
+      default:
+        sample=(high*.5+mid*.3+low*.2)*Math.exp(-t*4);
+    }
+    data[i]=Math.max(-1,Math.min(1,sample*.78));
   }
   pads[padIndex].buffer=buffer;
 }
