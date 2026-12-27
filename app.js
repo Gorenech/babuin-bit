@@ -36,7 +36,7 @@ const presetNames = {
   FX: ["Impact","Reverse Cymbal","Riser","Downer","Laser","Sweep","Noise","Vinyl Noise","Tape Stop","Rewind","Explosion","Zap","Alarm","Computer","Glitch","Static","Rain","Thunder","Wind","Vinyl Scratch"],
   Electrical: ["Arc Snap","Power Arc","Live Wire","Tesla Coil","Fuse Pop","Static Discharge","Electric Crack","Neon Buzz","Relay Spark","Cable Short","Plasma Tick","HV Stutter","Spark Shower","Arc Flare","Switch Flash","Grid Crackle","Ion Burst","Wire Sizzle","Electric Bite","Power Surge"],
   Metallic: ["Bronze Bell","Iron Bell","Crystal Glass Bell","Temple Bell","Handbell","Bell Cluster","Anvil Ring","Steel Beam","Pipe Resonance","Metal Sheet","Gong Bloom","Small Gong","Wind Chime","Dented Cymbal","Singing Bowl","Metallic Ping","Bell Swarm","Rail Ring","Chrome Hit","Brass Plate"],
-  Impacts: ["Airburst","Cannon Thump","Cinematic Boom","Dust Blast","Pressure Pop","Sub Impact","Shatter Hit","Debris Burst","Heavy Slam","Door Impact","Stone Crash","Wood Crack","Metal Slam","Whoosh Hit","Reverse Boom","Shockwave","Punch Impact","Deep Explosion","Flash Burst","Crushing Hit"],
+  Impacts: ["Pistol Shot","Cannon Thump","Cinematic Boom","Dust Blast","Gunshot Crack","Sub Impact","Shatter Hit","Debris Burst","Heavy Slam","Door Impact","Stone Crash","Wood Crack","Metal Slam","Whoosh Hit","Reverse Boom","Shockwave","Shotgun Blast","Deep Explosion","Flash Burst","Crushing Hit"],
   Nature: ["Forest Wind","Pine Gust","Dry Leaves","Forest Floor","Campfire","Fire Roar","Twig Snap","Distant Owl","Night Forest","Dawn Birds","Autumn Branch","Cave Wind","Desert Gust","Grass Rustle","Mountain Air","Forest Ambience","Crackling Ember","Frozen Branch","Jungle Canopy","Meadow Insects"],
   Weather: ["Close Thunder","Distant Thunder","Thunder Roll","Rain Downpour","Roof Rain","Window Rain","Heavy Rain","Light Rain","Windstorm","Gust Front","Hail Burst","Snow Squall","Tornado Wind","Lightning Storm","Rain on Leaves","Rain on Metal","Thunder Crack","Storm Tail","Icy Wind","Monsoon Sheet"],
   Animals: ["Songbird Call","Robin Phrase","Crow Caw","Raven Croak","Eagle Cry","Owl Hoot","Dove Flutter","Duck Quack","Goose Honk","Frog Croak","Bullfrog Chorus","Tree Frog","Dog Bark","Puppy Yelp","Wolf Howl","Cat Meow","Big Cat Growl","Horse Whinny","Bat Chirp","Cricket Pulse"],
@@ -49,7 +49,7 @@ function getSourceModel(category, name, index) {
   const label = name.toLowerCase();
   if (category === "Electrical") return "arc";
   if (category === "Metallic") return /anvil|beam|pipe|sheet|gong|chime|bowl|plate|rail|cymbal/i.test(name) ? "metalStrike" : "bell";
-  if (category === "Impacts") return /whoosh|reverse/i.test(name) ? "whoosh" : "blast";
+  if (category === "Impacts") return /pistol shot|gunshot|shotgun/i.test(name) ? "gunshot" : /whoosh|reverse/i.test(name) ? "whoosh" : "blast";
   if (category === "Weather") return /thunder|lightning/i.test(name) ? "thunder" : /rain|hail|monsoon/i.test(name) ? "rain" : "wind";
   if (category === "Nature") return /fire|ember/i.test(name) ? "fire" : /insect/i.test(name) ? "animalInsect" : /bird|owl/i.test(name) ? "animalBird" : /wind|gust|air/i.test(name) ? "wind" : "texture";
   if (category === "Animals") return /frog/i.test(name) ? "animalFrog" : /cricket|bat/i.test(name) ? "animalInsect" : /bird|robin|crow|raven|eagle|owl|dove|duck|goose/i.test(name) ? "animalBird" : "animalMammal";
@@ -355,7 +355,7 @@ function createSynthBuffer(padIndex) {
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
   const durationByModel = {
-    arc:.34, bell:2.25, metalStrike:1.75, blast:.95, whoosh:1.15,
+    arc:.34, bell:2.25, metalStrike:1.75, blast:.95, gunshot:.48, whoosh:1.15,
     thunder:2.65, rain:2.1, wind:2.0, fire:1.15, animalBird:.95,
     animalFrog:.75, animalMammal:.8, animalInsect:.72, water:1.35,
     machine:1.3, texture:.9, kick:.42, snare:.32, clap:.36, hat:.28,
@@ -417,6 +417,15 @@ function createSynthBuffer(padIndex) {
         sample+=Math.sin(2*Math.PI*(83+baseFrequency*.17)*t)*.29*Math.exp(-t*5.2);
         sample+=mid*.16*Math.exp(-t*8);
         break;
+      case "gunshot": {
+        const tail=Math.max(0,t-.002);
+        const echo=Math.exp(-Math.abs(t-.034)*54)*.2+Math.exp(-Math.abs(t-.078)*34)*.12;
+        sample=high*(Math.exp(-t*155)*.92+Math.exp(-t*13)*.13+echo);
+        sample+=mid*Math.exp(-t*42)*.18;
+        sample+=Math.sin(2*Math.PI*(92+baseFrequency*.045)*tail)*.48*Math.exp(-tail*19);
+        sample+=Math.sin(2*Math.PI*(47+baseFrequency*.025)*tail)*.2*Math.exp(-tail*8);
+        break;
+      }
       case "whoosh":
         sample=(high*.58+mid*.24+low*.18)*Math.pow(Math.sin(Math.PI*Math.min(1,progress)),1.3);
         sample+=Math.sin(2*Math.PI*(baseFrequency+progress*1200)*t)*.1*Math.exp(-t*2);
