@@ -1,11 +1,11 @@
-const CACHE_NAME = "babuin-bit-v4";
+const CACHE_NAME = "babuin-bit-v5";
 const APP_SHELL = [
-  "./",
-  "./index.html",
-  "./styles.css",
-  "./app.js",
-  "./manifest.webmanifest",
-  "./icon.svg"
+  "./?build=5",
+  "./index.html?build=5",
+  "./styles.css?build=5",
+  "./app.js?build=5",
+  "./manifest.webmanifest?build=5",
+  "./icon.svg?build=5"
 ];
 
 self.addEventListener("install", event => {
@@ -25,7 +25,7 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request).then(response => {
+    caches.match(event.request, {ignoreSearch:true}).then(cached => cached || fetch(event.request).then(response => {
       if (response.ok) {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
