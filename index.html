@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Бабуин Бит — Sampler</title>
+  <meta name="theme-color" content="#17191b" />
+  <meta name="description" content="Бабуин Бит — браузерный сэмплер и драм-машина" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">BB</span><span>БАБУИН БИТ</span></div>
+      <div class="project-name" id="projectName">Untitled</div>
+      <div class="top-actions">
+        <button class="icon-button" id="undoBtn" title="Undo" disabled>↶</button>
+        <button class="icon-button" id="redoBtn" title="Redo" disabled>↷</button>
+        <button class="icon-button" id="saveBtn" title="Save">▣</button>
+        <button class="small-button install-button" id="installBtn" hidden>Установить</button>
+        <button class="export-button" id="exportBtn">EXPORT</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="side-panel">
+        <div class="panel-tabs">
+          <button class="tab active" data-tab="pads">Pads</button>
+          <button class="tab" data-tab="sounds">Sounds</button>
+        </div>
+
+        <div class="library-toolbar">
+          <button class="small-button" id="addSoundBtn">＋ Import</button>
+          <button class="small-button" id="recordBtn">● Record</button>
+          <input type="file" id="fileInput" accept="audio/*" multiple hidden />
+        </div>
+        <div class="library-search">
+          <input id="soundSearch" type="search" placeholder="Search 120 sounds" />
+          <select id="soundCategory">
+            <option value="All">All</option>
+            <option value="Drums">Drums</option>
+            <option value="Percussion">Percussion</option>
+            <option value="Bass">Bass</option>
+            <option value="Synth">Synth</option>
+            <option value="Vocal">Vocal</option>
+            <option value="FX">FX</option>
+          </select>
+        </div>
+        <div class="sound-list" id="soundList"></div>
+      </aside>
+
+      <section class="center-stage">
+        <div class="stage-toolbar">
+          <div class="transport">
+            <button class="transport-button" id="rewindBtn">|◀</button>
+            <button class="transport-button primary" id="playBtn">▶</button>
+            <button class="transport-button" id="stopBtn">■</button>
+          </div>
+          <div class="tempo-control">
+            <span>BPM</span>
+            <input id="tempoInput" type="number" min="40" max="240" value="120" />
+          </div>
+          <div class="tempo-control">
+            <span>STEPS</span>
+            <select id="stepCount">
+              <option>16</option><option>32</option><option>64</option>
+            </select>
+          </div>
+          <button class="small-button" id="clearBtn">Clear pattern</button>
+        </div>
+
+        <div class="pad-grid" id="padGrid"></div>
+      </section>
+
+      <aside class="inspector">
+        <div class="panel-tabs inspector-tabs">
+          <button class="tab active" data-inspector="sample">Sample</button>
+          <button class="tab" data-inspector="fx">FX</button>
+          <button class="tab" data-inspector="seq">Sequence</button>
+        </div>
+
+        <div class="inspector-content" id="inspectorSample">
+          <h3 id="selectedName">Kick</h3>
+          <div class="waveform" id="waveform">
+            <canvas id="waveCanvas"></canvas>
+            <div class="trim-marker start" id="trimStart"></div>
+            <div class="trim-marker end" id="trimEnd"></div>
+          </div>
+          <div class="controls-grid">
+            <label>Level <input id="levelControl" type="range" min="0" max="150" value="100"><output id="levelValue">100%</output></label>
+            <label>Pitch <input id="pitchControl" type="range" min="-24" max="24" value="0"><output id="pitchValue">0 st</output></label>
+            <label>Pan <input id="panControl" type="range" min="-100" max="100" value="0"><output id="panValue">C</output></label>
+            <label>Reverse <button class="toggle" id="reverseBtn" role="switch" aria-checked="false"></button></label>
+          </div>
+          <h4>Amplitude Envelope</h4>
+          <div class="controls-grid">
+            <label>Attack <input id="attackControl" type="range" min="0" max="100" value="5"><output id="attackValue">5 ms</output></label>
+            <label>Decay <input id="decayControl" type="range" min="0" max="100" value="25"><output id="decayValue">250 ms</output></label>
+          </div>
+          <h4>Slices</h4>
+          <div class="slice-buttons">
+            <button class="small-button" id="sliceGridBtn">Slice grid</button>
+            <button class="small-button" id="sliceDetectBtn">Auto detect</button>
+          </div>
+        </div>
+
+        <div class="inspector-content hidden" id="inspectorFx">
+          <h3>Effects</h3>
+          <label class="fx-row">Filter <input id="filterControl" type="range" min="100" max="15000" value="15000"><output id="filterValue">15 kHz</output></label>
+          <label class="fx-row">Resonance <input id="resControl" type="range" min="0" max="20" value="0"><output id="resValue">0%</output></label>
+          <label class="fx-row">Delay <input id="delayControl" type="range" min="0" max="100" value="0"><output id="delayValue">0%</output></label>
+          <label class="fx-row">Reverb <input id="reverbControl" type="range" min="0" max="100" value="0"><output id="reverbValue">0%</output></label>
+          <h4>Сигнал-модулятор</h4>
+          <label class="fx-row">Shape
+            <select id="modShape"><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="random">Random</option></select>
+            <output id="modShapeValue">Sine</output>
+          </label>
+          <label class="fx-row">Rate <input id="modRateControl" type="range" min="1" max="32" value="8"><output id="modRateValue">1/4</output></label>
+          <label class="fx-row">Depth <input id="modDepthControl" type="range" min="0" max="100" value="35"><output id="modDepthValue">35%</output></label>
+          <label class="fx-row">Target
+            <select id="modTarget"><option value="filter">Filter</option><option value="pitch">Pitch</option><option value="pan">Pan</option><option value="level">Level</option></select>
+            <output id="modTargetValue">Filter</output>
+          </label>
+          <button class="small-button" id="modToggle" aria-pressed="false">Модулятор: OFF</button>
+        </div>
+
+        <div class="inspector-content hidden" id="inspectorSeq">
+          <h3>Pattern</h3>
+          <div class="pattern-list" id="patternList">
+            <button class="pattern active">A</button><button class="pattern">B</button>
+            <button class="pattern">C</button><button class="pattern">D</button>
+          </div>
+          <label class="fx-row">Swing <input id="swingControl" type="range" min="0" max="75" value="0"><output id="swingValue">0%</output></label>
+          <label class="fx-row">Humanize <input id="humanizeControl" type="range" min="0" max="100" value="0"><output id="humanizeValue">0%</output></label>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="sequencer">
+      <div class="mixer">
+        <div class="mixer-title"><span>МИКШЕР · 12 ДОРОЖЕК</span><span>MASTER</span></div>
+        <div class="mixer-tracks" id="mixerTracks"></div>
+      </div>
+      <div class="pattern-area">
+        <div class="seq-header">
+          <span>PATTERN A</span>
+          <button class="small-button" id="copyPatternBtn">Copy</button>
+        </div>
+        <div class="seq-grid" id="seqGrid"></div>
+      </div>
+    </footer>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script>
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(error => console.error("Service worker registration failed:", error)));
+    }
+  </script>
+  <script src="./app.js"></script>
+</body>
+</html>
